@@ -41,7 +41,8 @@ async function queue(context) {
     action('库存', 'stock', batch.id, context),
   ]);
   context.root.replaceChildren(
-    el('div', { class: 'page-title' }, el('h2', {}, '成衣批次'), action('登记新批', 'register', '', context)),
+    el('div', { class: 'page-title' }, el('h2', {}, '成衣批次'),
+      action('质量通告', 'notice', '', context), action('登记新批', 'register', '', context)),
     el('div', { class: 'cards' }, cards.map(([title, number, unit]) =>
       el('article', { class: 'metric' }, el('p', {}, title),
         el('strong', {}, number), el('small', {}, unit)))),
@@ -93,9 +94,15 @@ export function mount(loaders) {
     return go(params.get('view') || 'queue', params.get('id') || '', false);
   }
   window.addEventListener('popstate', fromAddress);
-  document.querySelector('nav a').addEventListener('click', event => {
-    event.preventDefault();
-    go('queue');
+  document.querySelectorAll('nav a').forEach(anchor => {
+    anchor.addEventListener('click', event => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const query = new URLSearchParams((anchor.getAttribute('href') || '').split('?')[1] || '');
+      const view = query.get('view') || 'queue';
+      if (!valid.has(view)) return;
+      event.preventDefault();
+      go(view, query.get('id') || '');
+    });
   });
   fromAddress();
 }

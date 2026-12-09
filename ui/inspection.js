@@ -35,6 +35,8 @@ function reports(context, inspection) {
     item.report ? item.report.value + ' ' + item.report.unit : '—',
     el('div', {},
       action(item.report ? '收录更正' : '收录报告', 'report', context.id + ':' + item.role + ':' + item.code, context),
+      item.report ? action('通告作废', 'notice-form',
+        context.id + ':' + item.target + ':' + item.lot + ':' + item.code + ':' + item.report.revision, context) : null,
       reportDetails(context, item)),
   ]);
   return panel('应检与实测', table(['部件', '批号', '项目', '结果', '报告', '测量', '查看'], rows));

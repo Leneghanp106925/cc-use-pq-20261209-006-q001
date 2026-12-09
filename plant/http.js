@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { DeskError, ensure } from '../quality/catalog.js';
 import { traceExport } from './trace.js';
+import { noticeExport } from '../quality/notice.js';
 
 const respond = (res, status, value, type = 'application/json; charset=utf-8', headers = {}) => {
   const bytes = type.startsWith('application/json') ? JSON.stringify(value) : value;
@@ -70,6 +71,16 @@ async function api(request, url, desk, response) {
         return;
       }
     }
+    if (collection === 'notices') {
+      if (parts.length === 1) return desk.notices();
+      if (parts.length === 2) return desk.notice(id);
+      if (parts.length === 3 && action === 'export') {
+        const notice = desk.notice(id);
+        respond(response, 200, noticeExport(notice), 'text/tab-separated-values; charset=utf-8',
+          { 'content-disposition': 'attachment; filename="' + id + '-notice.tsv"' });
+        return;
+      }
+    }
   }
   if (method === 'POST') {
     const body = await readBody(request);
@@ -77,6 +88,9 @@ async function api(request, url, desk, response) {
     if (collection === 'reports' && parts.length === 1) return desk.submitReport(body);
     if (collection === 'batches' && parts.length === 3 && action === 'decision') return desk.decide(id, body);
     if (collection === 'batches' && parts.length === 3 && action === 'ship') return desk.ship(id, body);
+    if (collection === 'notices' && parts.length === 1) return desk.createNotice(body);
+    if (collection === 'notices' && parts.length === 3 && action === 'deliver') return desk.deliverNotice(id, body);
+    if (collection === 'notices' && parts.length === 3 && action === 'ack') return desk.acknowledgeNotice(id, body);
   }
   throw new DeskError(404, 'route', '没有此办理入口');
 }
@@ -91,7 +105,8 @@ function shell(manifest, mode) {
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>' + title + '</title><link rel="stylesheet" href="/assets/' +
     htmlEscape(manifest.css) + '"></head><body><header class="mast"><div><p>质量与仓储 · 模拟记录</p>' +
-    '<h1>' + title + '</h1></div><nav aria-label="工作台导航"><a href="?">批次总览</a></nav></header>' +
+    '<h1>' + title + '</h1></div><nav aria-label="工作台导航"><a href="?">批次总览</a>' +
+    '<a href="/?view=notice">质量通告</a></nav></header>' +
     '<main id="desk" aria-live="polite"><p>读取批次档案中…</p></main>' +
     '<footer>演示阈值与数据均为合成，不作为真实合规证明。</footer>' +
     '<script type="module" src="/assets/' + htmlEscape(entry) + '"></script></body></html>';

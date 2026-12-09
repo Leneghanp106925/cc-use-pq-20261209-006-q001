@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { openDesk } from '../launch.js';
 import { browserProcess, instrument } from './measure.js';
 import { bundle } from './bundle.js';
+import { noticeJourney } from './notice-journey.js';
 
 async function journey(browser, mode, folder, dist) {
   const station = await openDesk({ port: 0, file: join(folder, mode + '.json'), dist,
@@ -18,6 +19,10 @@ async function journey(browser, mode, folder, dist) {
     assert.equal(await page.locator('tbody tr').count(), 3);
     phases.queue = await measure();
     assert.equal(phases.queue.viewportOverflow, false);
+    if (mode === 'default') {
+      assert.ok(phases.queue.scriptBytes <= 10 * 1024,
+        '默认入口队列累计脚本传输 ' + phases.queue.scriptBytes + ' B 超过 10 KiB');
+    }
     await page.getByRole('link', { name: 'G-101', exact: true }).click();
     await ready('inspection');
     phases.inspection = await measure();
@@ -106,11 +111,17 @@ try {
       assert.ok(phase.scriptBytes > 0);
     }
   }
+  const notice = await noticeJourney(browser, { dist, folder: temp });
+  assert.ok(notice.phases.queue.scriptBytes <= 10 * 1024, '通告场景默认入口队列仍须 ≤ 10 KiB');
+  assert.equal(notice.result.noticeCount, 1);
   console.log(JSON.stringify({ browser: browser.version(), viewport: 400,
-    downloadBytesPerSec: 81920, split: split.phases, full: full.phases,
+    downloadBytesPerSec: 81920, budgetKiB: 10,
+    split: split.phases, full: full.phases,
     reductions: 1 - split.phases.queue.scriptBytes / full.phases.queue.scriptBytes,
     outcome: { releasedOriginal: split.result.certificate.outcome,
       current: split.result.current, trace: split.result.trace, equivalent: true },
+    noticeQueueScriptBytes: notice.phases.queue.scriptBytes,
+    notice: notice.result,
   }, null, 2));
 } finally {
   if (browser) await browser.close();

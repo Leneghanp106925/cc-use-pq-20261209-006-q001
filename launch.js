@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { Register } from './plant/store.js';
 import { Desk } from './plant/desk.js';
-import { sample } from './plant/demo.js';
+import { sample, noticeSample } from './plant/demo.js';
 import { server } from './plant/http.js';
 import { bundle } from './frontend-pipeline/bundle.js';
 
@@ -24,6 +24,7 @@ export async function openDesk({ file = 'var/desk.json', dist = 'dist', port = 4
 }
 if (process.argv[1] && resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
   const { origin } = await openDesk({ file: process.env.TEXTILE_FILE || 'var/desk.json',
-    port: Number(process.env.PORT ?? 4173) });
+    port: Number(process.env.PORT ?? 4173),
+    initial: process.env.TEXTILE_SCENARIO === 'notice' ? noticeSample : sample });
   console.log('工作台 ' + origin);
 }

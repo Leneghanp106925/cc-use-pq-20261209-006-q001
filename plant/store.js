@@ -3,9 +3,10 @@ import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { ensure, identifier } from '../quality/catalog.js';
 import { locateReport } from '../quality/reports.js';
+import { noticeVoidKey } from '../quality/notice.js';
 
 export function empty() {
-  return { schema: 1, revision: 0, batches: {}, reports: {}, receipts: {} };
+  return { schema: 1, revision: 0, batches: {}, reports: {}, receipts: {}, notices: {} };
 }
 
 export function validateSnapshot(data) {
@@ -40,6 +41,21 @@ export function validateSnapshot(data) {
     ensure(Array.isArray(rows) && rows.length > 0, 'snapshot', '报告历史为空', 500);
     for (let i = 1; i < rows.length; i++) {
       ensure(rows[i - 1].revision < rows[i].revision, 'snapshot', '报告历史顺序不合法', 500);
+    }
+  }
+  ensure(data.notices && typeof data.notices === 'object' && !Array.isArray(data.notices),
+    'snapshot', '质量通告档案无效', 500);
+  const noticeKeys = new Set();
+  for (const notice of Object.values(data.notices)) {
+    ensure(notice && typeof notice.id === 'string' && notice.id === /^QN-\d{3,}$/.exec(notice.id)?.[0],
+      'snapshot', '通告编号不合法', 500);
+    ensure(notice.voided && noticeVoidKey(notice.voided) && !noticeKeys.has(noticeVoidKey(notice.voided)),
+      'snapshot', '同一作废报告存在重复通告', 500);
+    noticeKeys.add(noticeVoidKey(notice.voided));
+    locateReport(data, notice.voided);
+    ensure(notice.receipts && typeof notice.receipts === 'object', 'snapshot', '通告收悉记录无效', 500);
+    for (const receipt of Object.values(notice.receipts)) {
+      ensure(receipt && (receipt.acknowledged || receipt.delivered), 'snapshot', '门店办理记录无效', 500);
     }
   }
   for (const entry of Object.values(data.receipts)) {

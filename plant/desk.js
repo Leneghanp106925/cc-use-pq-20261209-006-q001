@@ -4,6 +4,7 @@ import { inspectEvidence, releaseStatus, registerDecision, certificate, compareD
 import { qualityLabel } from '../quality/summary.js';
 import { dispatch, inventorySnapshot } from './warehouse.js';
 import { dashboard, lotTrace } from './trace.js';
+import { listNotices, createNotice, noticeView, requireNotice, recordStoreReceipt } from '../quality/notice.js';
 
 export class Desk {
   constructor(register, clock = () => new Date().toISOString()) {
@@ -81,5 +82,31 @@ export class Desk {
 
   trace(lot) {
     return this.register.read(data => lotTrace(data, lot));
+  }
+
+  notices() {
+    return this.register.read(data => listNotices(data));
+  }
+
+  notice(id) {
+    return this.register.read(data => noticeView(data, requireNotice(data, id)));
+  }
+
+  createNotice(body) {
+    role(body.actor, 'lab');
+    return this.register.commit(body.actor, body.request, 'create-notice', body,
+      data => createNotice(data, body, this.clock()));
+  }
+
+  deliverNotice(id, body) {
+    role(body.actor, 'release');
+    return this.register.commit(body.actor, body.request, 'notice-deliver', { id, body },
+      data => recordStoreReceipt(data, id, body, 'delivered', this.clock()));
+  }
+
+  acknowledgeNotice(id, body) {
+    role(body.actor, 'release');
+    return this.register.commit(body.actor, body.request, 'notice-ack', { id, body },
+      data => recordStoreReceipt(data, id, body, 'acknowledged', this.clock()));
   }
 }
